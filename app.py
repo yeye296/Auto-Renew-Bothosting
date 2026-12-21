@@ -3,6 +3,7 @@
 
 import os, re, sys, time, random, requests, subprocess,ctypes
 from seleniumbase import SB
+from selenium.common.exceptions import TimeoutException
 
 # 环境变量配置(可以直接私库在双引号里填写)
 EMAIL         = os.environ.get("EMAIL") or ""           # 邮箱必填，登录和通知使用
@@ -500,10 +501,27 @@ def main():
             except Exception as e:
                 print(f"续期按钮点击失败: {e}")
 
-            sb.sleep(5)
-            sb.refresh()
+            # 建议多等几秒确保续期接口返回，或确认弹窗已关闭
+            sb.sleep(15)
+
+            # 刷新页面：设置 60 秒超时并做好异常兜底
+            try:
+                sb.driver.set_page_load_timeout(60)  # 必须小于 120 秒，超时会抛 TimeoutException 而不是 ReadTimeoutError
+                sb.refresh()
+            except TimeoutException:
+                print("⚠️ 页面刷新超过 30 秒，停止继续加载资源，尝试直接读取页面...")
+                try:
+                    sb.execute_script("window.stop();")
+                except Exception:
+                    pass
+            except Exception as e:
+                print(f"⚠️ 刷新页面时发生异常（不影响已点击续期）: {e}")
+
             print("⏳ 等待新的过期时间...")
-            sb.wait_for_ready_state_complete()
+            try:
+                sb.wait_for_ready_state_complete(timeout=15)
+            except Exception:
+                pass
             sb.sleep(3)
 
             # 提取新的到期日期和倒计时
