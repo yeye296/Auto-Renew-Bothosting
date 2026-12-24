@@ -348,7 +348,8 @@ def main():
     print("   Bot-hosting 自动续期")
     print("#" * 25)
 
-    sb_kwargs = {"uc": True, "headless": False, "locale_code": "en-US"}
+    # sb_kwargs = {"uc": True, "headless": False, "locale_code": "en-US"}
+    sb_kwargs=dict(uc=True,headless=False,agent="desktop",locale_code="zh-CN",chromium_arg="--no-sandbox,--disable-dev-shm-usage,--disable-gpu")
 
     if PROXY_URL:
         print(f"🔗 挂载代理: {PROXY_URL}")
