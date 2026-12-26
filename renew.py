@@ -680,6 +680,7 @@ def main():
         "humanize": True,        # 拟人化鼠标轨迹
         "os": "windows",         # 指纹伪装为 Windows (CI 运行在 Linux)
         "locale": "en-US",
+        "i_know_what_im_doing": True
     }
     if IS_PROXY:
         launch_opts["proxy"] = {"server": PROXY_SERVER}
