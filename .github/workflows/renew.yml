@@ -1,4 +1,5 @@
-name: Auto Renew Bot-hosting
+name: Bot-hosting Auto Renew 
+# referer: https://github.com/mzhangxy/Auto-Renew-Bothosting
 
 on:
   schedule:
@@ -8,6 +9,7 @@ on:
 jobs:
   Renew-bot:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     permissions:
       actions: write
       contents: write
@@ -23,9 +25,11 @@ jobs:
       - name: 🛠️ 安装系统依赖和 Python 依赖
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb x11-utils xdotool scrot fonts-noto-cjk jq wget
-          pip install seleniumbase requests
-          seleniumbase install chromedriver
+          sudo apt-get install -y fonts-noto-cjk fonts-noto-cjk-extra wget jq
+          python -m pip install --upgrade pip
+          pip install "camoufox[geoip]" requests -q
+          python -m camoufox fetch
+          python -c "import camoufox, maxminddb; print('camoufox ok')"
 
       - name: 启用 WARP
         uses: fscarmen/warp-on-actions@v1.3
@@ -59,18 +63,18 @@ jobs:
           PASSWORD: ${{ secrets.PASSWORD }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          HEADLESS_MODE: virtual
         run: |
-          xvfb-run --auto-servernum python3 app.py
+          stdbuf -oL python -u renew.py
 
-      - name: 上传截图产物
+      - name: 📸 上传运行截图
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: screenshots-${{ github.run_number }}
-          # 👇 使用 ** 递归匹配该目录及子目录（如 screenshots/）下的所有 png
-          path: "**/*.png"
+          name: bothosting-run-${{ github.run_number }}
+          path: '*.png'
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3
 
       # --- 新增的防暂停代码开始 ---
       - name: Commit time.txt to repo
@@ -103,10 +107,9 @@ jobs:
       #   if: always()
       #   run: |
       #     pkill -f sing-box || true
-      #     pkill -f chromedriver || true
-      #     pkill -f chrome || true
-      #     pkill -f Xvfb || true
-      #     rm -f sing-box sing-box-config.json sing-box.log
+      #     pkill -f camoufox || true
+      #     pkill -f firefox || true
+      #     rm -f setup_proxy.sh sing-box sing-box-config.json sing-box.log
 
       # - name: 🧹 清理旧的工作流运行记录
       #   if: always()
