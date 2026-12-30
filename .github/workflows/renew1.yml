@@ -8,7 +8,7 @@ on:
 
 jobs:
   Renew-bot:
-    runs-on: ubuntu-24.04
+    runs-on: windows-latest
     timeout-minutes: 30
     permissions:
       actions: write
@@ -22,40 +22,38 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: 🛠️ 安装系统依赖和 Python 依赖
+      - name: 🛠️ 安装 Python 依赖
         run: |
-          sudo apt-get update
-          sudo apt-get install -y fonts-noto-cjk fonts-noto-cjk-extra wget jq
           python -m pip install --upgrade pip
           pip install "camoufox[geoip]" requests -q
           python -m camoufox fetch
           python -c "import camoufox, maxminddb; print('camoufox ok')"
 
-      - name: 启用 WARP
-        uses: fscarmen/warp-on-actions@v1.3
-        with:
-          stack: dual
-          mode: client
+      # - name: 启用 WARP
+      #   uses: fscarmen/warp-on-actions@v1.3
+      #   with:
+      #     stack: dual
+      #     mode: client
 
-      - name: 配置 DNS 并验证 WARP
-        run: |
-          set -euo pipefail
-          sudo systemctl stop systemd-resolved 2>/dev/null || true
-          sudo systemctl disable systemd-resolved 2>/dev/null || true
-          sudo rm -f /etc/resolv.conf
-          echo -e "nameserver 1.1.1.1\nnameserver 8.8.8.8\nnameserver 1.0.0.1" | sudo tee /etc/resolv.conf
-          sudo chattr +i /etc/resolv.conf 2>/dev/null || true
-          sleep 3
-          # echo "[INFO] DNS 测试:"
-          # nslookup dashboard.katabump.com 1.1.1.1 || echo "[WARN] 解析失败"
-          # echo ""
-          for i in {1..30}; do
-            status=$(curl -s --max-time 5 https://www.cloudflare.com/cdn-cgi/trace | grep -oP 'warp=\K\w+' || echo unknown)
-            [[ "$status" =~ ^(on|plus)$ ]] && echo "WARP 已连接" && break
-            echo "WARP 连接中... ($i/30)"
-            sleep 2
-          done
-          echo -n "出口 IP: " && curl -s https://api.ipify.org && echo
+      # - name: 配置 DNS 并验证 WARP
+      #   run: |
+      #     set -euo pipefail
+      #     sudo systemctl stop systemd-resolved 2>/dev/null || true
+      #     sudo systemctl disable systemd-resolved 2>/dev/null || true
+      #     sudo rm -f /etc/resolv.conf
+      #     echo -e "nameserver 1.1.1.1\nnameserver 8.8.8.8\nnameserver 1.0.0.1" | sudo tee /etc/resolv.conf
+      #     sudo chattr +i /etc/resolv.conf 2>/dev/null || true
+      #     sleep 3
+      #     # echo "[INFO] DNS 测试:"
+      #     # nslookup dashboard.katabump.com 1.1.1.1 || echo "[WARN] 解析失败"
+      #     # echo ""
+      #     for i in {1..30}; do
+      #       status=$(curl -s --max-time 5 https://www.cloudflare.com/cdn-cgi/trace | grep -oP 'warp=\K\w+' || echo unknown)
+      #       [[ "$status" =~ ^(on|plus)$ ]] && echo "WARP 已连接" && break
+      #       echo "WARP 连接中... ($i/30)"
+      #       sleep 2
+      #     done
+      #     echo -n "出口 IP: " && curl -s https://api.ipify.org && echo
 
       - name: 🚀 运行续期脚本
         env:
@@ -63,9 +61,11 @@ jobs:
           PASSWORD: ${{ secrets.PASSWORD }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
-          HEADLESS_MODE: virtual
+          # Windows 不支持 virtual (Xvfb)，请根据 renew.py 源码改为 "false" (有头) 或 "true" (无头)
+          HEADLESS_MODE: "false"
+          PYTHONIOENCODING: utf-8
         run: |
-          stdbuf -oL python -u renew.py
+          python -u renew.py
 
       - name: 📸 上传运行截图
         if: always()
