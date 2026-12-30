@@ -1,5 +1,4 @@
-name: Bot-hosting Auto Renew 
-# referer: https://github.com/mzhangxy/Auto-Renew-Bothosting
+name: Auto Renew Bot-hosting
 
 on:
   schedule:
@@ -8,11 +7,14 @@ on:
 
 jobs:
   Renew-bot:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # 必须用 Windows runner: 有真实 GUI 桌面会话, pyautogui 才能发出
+    # 操作系统级真实鼠标点击 (过 Turnstile 的关键), Linux 只有合成点击
+    runs-on: windows-latest
     permissions:
       actions: write
       contents: write
+
+    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@v6
@@ -22,40 +24,19 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: 🛠️ 安装系统依赖和 Python 依赖
+      - name: 🛠️ 安装 Python 依赖
+        shell: pwsh
         run: |
-          sudo apt-get update
-          sudo apt-get install -y fonts-noto-cjk fonts-noto-cjk-extra wget jq
-          python -m pip install --upgrade pip
-          pip install "camoufox[geoip]" requests -q
-          python -m camoufox fetch
-          python -c "import camoufox, maxminddb; print('camoufox ok')"
+          pip install -r requirements.txt
+          seleniumbase install chromedriver
 
-      - name: 启用 WARP
-        uses: fscarmen/warp-on-actions@v1.3
-        with:
-          stack: dual
-          mode: client
-
-      - name: 配置 DNS 并验证 WARP
-        run: |
-          set -euo pipefail
-          sudo systemctl stop systemd-resolved 2>/dev/null || true
-          sudo systemctl disable systemd-resolved 2>/dev/null || true
-          sudo rm -f /etc/resolv.conf
-          echo -e "nameserver 1.1.1.1\nnameserver 8.8.8.8\nnameserver 1.0.0.1" | sudo tee /etc/resolv.conf
-          sudo chattr +i /etc/resolv.conf 2>/dev/null || true
-          sleep 3
-          # echo "[INFO] DNS 测试:"
-          # nslookup dashboard.katabump.com 1.1.1.1 || echo "[WARN] 解析失败"
-          # echo ""
-          for i in {1..30}; do
-            status=$(curl -s --max-time 5 https://www.cloudflare.com/cdn-cgi/trace | grep -oP 'warp=\K\w+' || echo unknown)
-            [[ "$status" =~ ^(on|plus)$ ]] && echo "WARP 已连接" && break
-            echo "WARP 连接中... ($i/30)"
-            sleep 2
-          done
-          echo -n "出口 IP: " && curl -s https://api.ipify.org && echo
+      # - name: ⚙ 设置代理 (sing-box, 失败自动回退直连)
+      #   continue-on-error: true
+      #   shell: pwsh
+      #   env:
+      #     NODE_LINK: ${{ secrets.NODE_LINK }}
+      #   run: |
+      #     pwsh -NoProfile -ExecutionPolicy Bypass -File ./setup_proxy.ps1
 
       - name: 🚀 运行续期脚本
         env:
@@ -63,16 +44,21 @@ jobs:
           PASSWORD: ${{ secrets.PASSWORD }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
-          HEADLESS_MODE: virtual
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: "utf-8"
         run: |
-          stdbuf -oL python -u renew.py
+          python app.py
 
-      - name: 📸 上传运行截图
+      - name: 📤 上传 Turnstile 调试截图
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
-          name: bothosting-run-${{ github.run_number }}
-          path: '*.png'
+          name: bothosting-debug-${{ github.run_number }}
+          path: |
+            turnstile_debug.png
+            turnstile_after.png
+            turnstile_failed.png
+            ad_vignette.png
           if-no-files-found: ignore
           retention-days: 3
 
@@ -102,17 +88,18 @@ jobs:
             git push origin HEAD:main
           fi
       # --- 新增的防暂停代码结束 ---
-
+      
       # - name: 🧽 清理进程和临时文件
       #   if: always()
+      #   shell: pwsh
       #   run: |
-      #     pkill -f sing-box || true
-      #     pkill -f camoufox || true
-      #     pkill -f firefox || true
-      #     rm -f setup_proxy.sh sing-box sing-box-config.json sing-box.log
+      #     Get-Process sing-box,chromedriver,chrome -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+      #     Remove-Item -Force -ErrorAction SilentlyContinue sing-box.exe, sing-box-config.json, sing-box.log, sing-box.err, *.zip, setup_proxy.ps1
+      #     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue sing-box-*-windows-amd64
 
       # - name: 🧹 清理旧的工作流运行记录
       #   if: always()
+      #   shell: bash
       #   env:
       #     GH_TOKEN: ${{ github.token }}
       #   run: |
