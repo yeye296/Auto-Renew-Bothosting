@@ -391,7 +391,7 @@ def main():
                             sb.sleep(4)
                         except Exception as e:
                             print(f"⚠️ 兜底点击失败: {e}")
-                        # sb.save_screenshot("turnstile_failed.png")
+                        sb.save_screenshot("turnstile_failed.png")
                 else:
                     print("ℹ️ 未检测到 Turnstile")
                 sb.sleep(1)
@@ -480,7 +480,7 @@ def main():
                         turnstile_passed = bool(turnstile_token(sb))
                     except Exception as e:
                         print(f"⚠️ 兜底点击失败: {e}")
-                    # sb.save_screenshot("turnstile_failed.png")
+                    sb.save_screenshot("turnstile_failed.png")
             else:
                 print("ℹ️ 未检测到 Turnstile")
 
