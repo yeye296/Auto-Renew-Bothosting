@@ -27,7 +27,7 @@ jobs:
       - name: 🛠️ 安装 Python 依赖
         shell: pwsh
         run: |
-          pip install -r requirements.txt
+          pip install seleniumbase requests pyautogui
           seleniumbase install chromedriver
 
       # - name: ⚙ 设置代理 (sing-box, 失败自动回退直连)
@@ -88,7 +88,7 @@ jobs:
             git push origin HEAD:main
           fi
       # --- 新增的防暂停代码结束 ---
-      
+
       # - name: 🧽 清理进程和临时文件
       #   if: always()
       #   shell: pwsh
