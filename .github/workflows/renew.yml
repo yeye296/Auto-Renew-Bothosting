@@ -49,16 +49,12 @@ jobs:
         run: |
           python app.py
 
-      - name: 📤 上传 Turnstile 调试截图
+      - name: 📤 上传截图
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: bothosting-debug-${{ github.run_number }}
-          path: |
-            turnstile_debug.png
-            turnstile_after.png
-            turnstile_failed.png
-            ad_vignette.png
+          path: ./*.png
           if-no-files-found: ignore
           retention-days: 3
 
