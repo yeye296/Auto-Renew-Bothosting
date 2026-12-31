@@ -59,9 +59,17 @@ jobs:
             Start-Sleep -Seconds 3
           }
 
-          # 注册设备并配置模式（对应原 mode: client + stack: dual）
-          & $warpCli --accept-tos registration delete 2>$null
-          & $warpCli --accept-tos registration new
+          # 检查并完成设备注册（避免与 daemon 初始化/异步删除竞态）
+          & $warpCli --accept-tos registration show *> $null
+          if ($LASTEXITCODE -ne 0) {
+            & $warpCli --accept-tos registration new
+            if ($LASTEXITCODE -ne 0) {
+              Start-Sleep -Seconds 2
+              & $warpCli --accept-tos registration delete *> $null
+              Start-Sleep -Seconds 2
+              & $warpCli --accept-tos registration new
+            }
+          }
           & $warpCli --accept-tos mode warp+doh
 
           # 将 GitHub Actions 控制面域名排除出隧道，防止 Runner 断连
@@ -84,13 +92,16 @@ jobs:
             & $warpCli --accept-tos tunnel host add "$_"
           }
 
+          # 如需纯 IPv4 出口，保留下面这行；如需保留双栈则删掉下面这行
+          & $warpCli --accept-tos tunnel ip add-range ::/0
+
           Write-Host "正在连接 WARP..."
           & $warpCli --accept-tos connect
 
-          # 循环验证 WARP 状态与出口流量（对应原 curl | grep 验证）
+          # 循环验证 WARP 状态与出口流量
           $connected = $false
           for ($i = 1; $i -le 30; $i++) {
-            $trace = curl.exe -s --max-time 5 https://www.cloudflare.com/cdn-cgi/trace 2>$null
+            $trace = (curl.exe -s --max-time 5 https://www.cloudflare.com/cdn-cgi/trace 2>$null) -join "`n"
             if ($trace -match 'warp=(on|plus)') {
               Write-Host "WARP 已连接 (状态: $($Matches[0]))"
               $connected = $true
@@ -107,8 +118,8 @@ jobs:
             exit 1
           }
 
-          $ip = curl.exe -s --max-time 5 https://api.ipify.org
-          Write-Host "出口 IP: $ip"
+          $ipv4 = curl.exe -4 -s --max-time 5 https://api.ipify.org
+          Write-Host "出口 IPv4: $ipv4"
 
       - name: 🚀 运行续期脚本
         env:
