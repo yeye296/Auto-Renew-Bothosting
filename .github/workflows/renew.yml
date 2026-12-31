@@ -38,6 +38,78 @@ jobs:
       #   run: |
       #     pwsh -NoProfile -ExecutionPolicy Bypass -File ./setup_proxy.ps1
 
+      - name: 启用并验证 WARP (Windows)
+        shell: pwsh
+        run: |
+          $warpCli = "C:\Program Files\Cloudflare\Cloudflare WARP\warp-cli.exe"
+
+          Write-Host "下载并静默安装 Cloudflare WARP..."
+          Invoke-WebRequest -Uri "https://downloads.cloudflareclient.com/v1/download/windows/ga" -OutFile "C:\cfwarp.msi"
+          $msiProc = Start-Process "msiexec.exe" -ArgumentList "/i C:\cfwarp.msi /qn /norestart ONBOARDING=false START_WPF_AS_USER=0" -Wait -PassThru
+          if ($msiProc.ExitCode -ne 0) {
+            Write-Error "WARP 安装失败，退出码: $($msiProc.ExitCode)"
+            exit $msiProc.ExitCode
+          }
+
+          # 确保后台服务已启动
+          Start-Sleep -Seconds 5
+          $svc = Get-Service -Name "CloudflareWARP" -ErrorAction SilentlyContinue
+          if ($svc -and $svc.Status -ne "Running") {
+            Start-Service -Name "CloudflareWARP"
+            Start-Sleep -Seconds 3
+          }
+
+          # 注册设备并配置模式（对应原 mode: client + stack: dual）
+          & $warpCli --accept-tos registration delete 2>$null
+          & $warpCli --accept-tos registration new
+          & $warpCli --accept-tos mode warp+doh
+
+          # 将 GitHub Actions 控制面域名排除出隧道，防止 Runner 断连
+          @(
+            "github.com",
+            "api.github.com",
+            "*.actions.githubusercontent.com",
+            "codeload.github.com",
+            "ghcr.io",
+            "results-receiver.actions.githubusercontent.com",
+            "*.blob.core.windows.net",
+            "objects.githubusercontent.com",
+            "objects-origin.githubusercontent.com",
+            "github-releases.githubusercontent.com",
+            "github-registry-files.githubusercontent.com",
+            "*.pkg.github.com",
+            "github-cloud.githubusercontent.com",
+            "github-cloud.s3.amazonaws.com"
+          ) | ForEach-Object {
+            & $warpCli --accept-tos tunnel host add "$_"
+          }
+
+          Write-Host "正在连接 WARP..."
+          & $warpCli --accept-tos connect
+
+          # 循环验证 WARP 状态与出口流量（对应原 curl | grep 验证）
+          $connected = $false
+          for ($i = 1; $i -le 30; $i++) {
+            $trace = curl.exe -s --max-time 5 https://www.cloudflare.com/cdn-cgi/trace 2>$null
+            if ($trace -match 'warp=(on|plus)') {
+              Write-Host "WARP 已连接 (状态: $($Matches[0]))"
+              $connected = $true
+              break
+            }
+            Write-Host "WARP 连接中... ($i/30)"
+            Start-Sleep -Seconds 2
+          }
+
+          if (-not $connected) {
+            Write-Host "WARP 状态详情:"
+            & $warpCli --accept-tos status
+            Write-Error "WARP 连接超时"
+            exit 1
+          }
+
+          $ip = curl.exe -s --max-time 5 https://api.ipify.org
+          Write-Host "出口 IP: $ip"
+
       - name: 🚀 运行续期脚本
         env:
           EMAIL: ${{ secrets.EMAIL }}
