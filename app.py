@@ -434,7 +434,7 @@ def main():
         outer_renew_selector = None
         countdown_text = None
         possible_selectors = [
-            'type:button("Renew free plan")',
+            'button[type="button"]:contains("Renew free plan")',
             'button:contains("Renew free plan")',
             '[class*="btn btn-primary btn-sm"]',
         ]
@@ -461,10 +461,15 @@ def main():
             print("🔄 点击外部续期按钮，等待验证窗口...")
             try:
                 sb.sleep(2)
-                sb.click(outer_renew_selector)
+                try:
+                    sb.click(outer_renew_selector)
+                except Exception as click_err:
+                    print(f"⚠️ 常规点击受阻（可能被广告遮挡），尝试 JS 点击: {click_err}")
+                    sb.js_click(outer_renew_selector)
                 sb.sleep(15)  # 等待模态框加载，可能因网络因素加载慢
             except Exception as e:
                 print(f"❌ 点击外部按钮失败: {e}")
+                sb.save_screenshot("outer_renew_click_failed.png")
                 send_telegram_message(format_notification("❌ 续期失败", error="点击外部续期按钮出错"))
                 sys.exit(1)
 
@@ -480,12 +485,13 @@ def main():
                         turnstile_passed = bool(turnstile_token(sb))
                     except Exception as e:
                         print(f"⚠️ 兜底点击失败: {e}")
-                    sb.save_screenshot("turnstile_failed.png")
             else:
                 print("ℹ️ 未检测到 Turnstile")
+                sb.save_screenshot("turnstile_before.png")
 
             if not turnstile_passed:
                 print("❌ Turnstile 验证最终未通过，脚本退出")
+                sb.save_screenshot("turnstile_failed.png")
                 send_telegram_message(format_notification("❌ 续期失败", error="Turnstile 验证未通过"))
                 sys.exit(1)
 
