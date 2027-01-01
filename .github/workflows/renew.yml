@@ -157,8 +157,10 @@ jobs:
       # --- 新增的防暂停代码开始 ---
       - name: Commit time.txt to repo
         if: success()
+        shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LC_ALL: C.UTF-8
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
